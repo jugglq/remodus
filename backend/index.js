@@ -1,9 +1,11 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import { stream } from "hono/streaming";
 import { runAgent } from "./agent.js";
 
 const app = new Hono();
+app.use(cors());
 
 app.post("/chat", (c) =>
   stream(c, async (s) => {
