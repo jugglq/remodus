@@ -3,11 +3,14 @@ import { useState, useRef, useEffect } from 'react'
 type Evidence = { url: string; title: string; cited_text?: string }
 type Entity = { name: string; type: string; description?: string; date?: string; location?: string }
 
+type ItineraryItem = { time?: string; entity_id?: string; note?: string; title?: string; description?: string }
+type ItineraryDay = { day?: number; date?: string; title?: string; description?: string; items?: ItineraryItem[] }
+
 type ResultData = {
   summary?: string
   entities?: Entity[]
   evidences?: Evidence[]
-  itinerary?: { date: string; title: string; description?: string }[]
+  itinerary?: ItineraryDay[]
   [key: string]: unknown
 }
 
@@ -23,37 +26,79 @@ type Message =
   | { role: 'assistant'; events: Event[] }
 
 // ── Timeline View ──────────────────────────────────────────────────────────────
-function TimelineView({ data }: { data: ResultData }) {
-  const items: { date: string; title: string; description?: string }[] = []
+function TimelineView({ data, entities }: { data: ResultData; entities?: Entity[] }) {
+  const entityMap: Record<string, Entity> = {}
+  for (const e of entities ?? []) entityMap[e.name] = e
 
-  if (data.itinerary?.length) {
-    items.push(...data.itinerary)
-  } else if (data.entities?.length) {
-    // fall back: entities with a date field
-    for (const e of data.entities) {
-      if (e.date) items.push({ date: e.date, title: e.name, description: e.description })
-    }
-  }
-
-  if (!items.length) {
-    return <p className="text-zinc-500 text-sm">没有时间轴数据</p>
+  if (!data.itinerary?.length) {
+    // fallback: entities with a date field
+    const dated = (data.entities ?? []).filter(e => e.date)
+    if (!dated.length) return <p className="text-zinc-500 text-sm">没有时间轴数据</p>
+    return (
+      <ol className="relative border-l border-zinc-700 ml-3 space-y-6">
+        {dated.map((e, i) => (
+          <li key={i} className="ml-6">
+            <span className="absolute -left-2.5 w-5 h-5 rounded-full bg-zinc-700 border-2 border-zinc-500 flex items-center justify-center">
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
+            </span>
+            <time className="text-xs text-zinc-500 font-mono">{e.date}</time>
+            <p className="text-sm font-medium text-zinc-100 mt-0.5">{e.name}</p>
+            {e.description && <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{e.description}</p>}
+          </li>
+        ))}
+      </ol>
+    )
   }
 
   return (
-    <ol className="relative border-l border-zinc-700 ml-3 space-y-6">
-      {items.map((item, i) => (
-        <li key={i} className="ml-6">
-          <span className="absolute -left-2.5 w-5 h-5 rounded-full bg-zinc-700 border-2 border-zinc-500 flex items-center justify-center">
-            <span className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
-          </span>
-          <time className="text-xs text-zinc-500 font-mono">{item.date}</time>
-          <p className="text-sm font-medium text-zinc-100 mt-0.5">{item.title}</p>
-          {item.description && (
-            <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{item.description}</p>
-          )}
-        </li>
+    <div className="space-y-6">
+      {data.itinerary.map((day, di) => (
+        <div key={di}>
+          {/* day header */}
+          <div className="flex items-center gap-2 mb-3">
+            <span className="bg-zinc-700 text-zinc-200 text-xs font-bold px-2 py-0.5 rounded">
+              {day.date ?? `Day ${day.day ?? di + 1}`}
+            </span>
+            {day.title && <span className="text-sm text-zinc-300">{day.title}</span>}
+          </div>
+
+          {/* items */}
+          {day.items?.length ? (
+            <ol className="relative border-l border-zinc-700 ml-3 space-y-4">
+              {day.items.map((item, ii) => {
+                // resolve entity name from entities list if possible
+                const entityName = item.entity_id
+                  ? (data.entities ?? []).find(e =>
+                      e.name.toLowerCase().replace(/\s+/g, '-') === item.entity_id ||
+                      e.name === item.entity_id
+                    )?.name ?? item.entity_id
+                  : item.title
+
+                return (
+                  <li key={ii} className="ml-6">
+                    <span className="absolute -left-1.5 w-3 h-3 rounded-full bg-zinc-600 border border-zinc-500" />
+                    {item.time && (
+                      <time className="text-xs text-zinc-500 font-mono">{item.time}</time>
+                    )}
+                    {entityName && (
+                      <p className="text-sm font-medium text-zinc-100 mt-0.5">{entityName}</p>
+                    )}
+                    {item.note && (
+                      <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{item.note}</p>
+                    )}
+                    {item.description && (
+                      <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{item.description}</p>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+          ) : day.description ? (
+            <p className="text-xs text-zinc-400 ml-3">{day.description}</p>
+          ) : null}
+        </div>
       ))}
-    </ol>
+    </div>
   )
 }
 
@@ -170,7 +215,7 @@ function ResultCard({ data }: { data: ResultData }) {
       </div>
 
       <div className="px-4 py-4">
-        {tab === 'timeline' ? <TimelineView data={data} /> : <EntityMapView data={data} />}
+        {tab === 'timeline' ? <TimelineView data={data} entities={data.entities} /> : <EntityMapView data={data} />}
         <EvidencesTable evidences={data.evidences ?? []} />
       </div>
     </div>
