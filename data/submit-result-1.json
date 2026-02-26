@@ -1,0 +1,133 @@
+{
+    "summary": "本行程为经典曼谷3日文化历史精华游，聚焦拉达那哥欣岛（Rattanakosin）核心区域，兼顾交通便利性与景点逻辑动线。首日集中游览湄南河东岸皇室宗教地标群（大皇宫、玉佛寺、卧佛寺、郑王庙），利用昭披耶河船运串联；次日深入本地生活与市井文化（乍都乍周末市场）；第三日登高俯瞰城市全景（Mahanakhon SkyWalk），形成由古至今、由地至天的立体体验。所有景点均开放稳定、交通可达性强，适合首次到访游客。",
+    "itinerary": [
+      {
+        "day": 1,
+        "date": "Day 1",
+        "items": [
+          {
+            "time": "08:30",
+            "entity_id": "grand-palace",
+            "note": "建议提前网上购票，避免排队；注意着装要求（不可无袖、短裤、短裙）"
+          },
+          {
+            "time": "11:00",
+            "entity_id": "wat-pho",
+            "note": "步行约15分钟或搭乘嘟嘟车；入场送矿泉水；正殿需脱鞋"
+          },
+          {
+            "time": "14:00",
+            "entity_id": "wat-arun",
+            "note": "从卧佛寺码头乘摆渡船过河，约5分钟；登塔需体力，建议预留1.5小时"
+          },
+          {
+            "time": "17:30",
+            "entity_id": "asiatique",
+            "note": "可选Asiatique夜市晚餐，位于郑王庙附近，有摩天轮与河景餐厅"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "Day 2",
+        "items": [
+          {
+            "time": "09:00",
+            "entity_id": "chatuchak-market",
+            "note": "仅周末开放（周六/日），建议早到避开人流与高温；分27个区，可按地图分区重点逛"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "Day 3",
+        "items": [
+          {
+            "time": "15:30",
+            "entity_id": "mahanakhon-skywalk",
+            "note": "推荐购买日落票（16:00起），含SkyVerse沉浸式体验；需提前预约时段"
+          }
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "id": "grand-palace",
+        "name": "大皇宫（Grand Palace）",
+        "type": "attraction",
+        "location": "曼谷帕那空区拉达那哥欣岛",
+        "open_hours": "每日 08:30–15:30",
+        "price": "500 泰铢/人",
+        "description": "泰国前皇家宫殿，融合泰式、欧式与中式建筑风格，内含玉佛寺与诗丽吉王后纺织博物馆。"
+      },
+      {
+        "id": "wat-pho",
+        "name": "卧佛寺（Wat Pho）",
+        "type": "attraction",
+        "location": "曼谷帕那空区，紧邻大皇宫",
+        "open_hours": "每日 08:00–18:30",
+        "price": "200 泰铢/人（含矿泉水）",
+        "description": "曼谷最古老寺庙之一，供奉46米长金身卧佛，亦为泰国传统按摩发源地。"
+      },
+      {
+        "id": "wat-arun",
+        "name": "郑王庙（Wat Arun，黎明寺）",
+        "type": "attraction",
+        "location": "曼谷吞武里区湄南河西岸",
+        "open_hours": "每日 08:00–18:00",
+        "price": "200 泰铢/人",
+        "description": "泰国标志性佛塔，又称‘泰国埃菲尔铁塔’，以陶瓷碎片镶嵌塔身，登塔可俯瞰湄南河。"
+      },
+      {
+        "id": "chatuchak-market",
+        "name": "乍都乍周末市场（Chatuchak Weekend Market）",
+        "type": "attraction",
+        "location": "曼谷乍都乍区",
+        "open_hours": "周五 18:00–24:00；周六–周日 09:00–18:00",
+        "price": "免费入场",
+        "description": "亚洲最大露天市集，占地超27个足球场，含服装、手工艺、宠物、植物等27个主题区。"
+      },
+      {
+        "id": "mahanakhon-skywalk",
+        "name": "王权Mahanakhon SkyWalk观景台",
+        "type": "attraction",
+        "location": "曼谷挽叻县Silom路",
+        "open_hours": "每日 10:00–23:00（观景台最后入场19:00）",
+        "price": "日间票约1000泰铢，日落票约1200泰铢",
+        "description": "曼谷最高观景台（314米），配备多媒体电梯、玻璃悬空步道及SkyVerse沉浸式虚拟体验。"
+      }
+    ],
+    "evidences": [
+      {
+        "url": "https://www.getnomad.app/zh-hans/destination-guides/bangkok-3-day-itinerary",
+        "title": "曼谷：3 日行程 - Nomad",
+        "cited_text": "推荐活动：欣赏大皇宫建筑、游览玉佛寺、参观大皇宫博物馆、观看孔泰古典面具舞。早餐后，前往大皇宫，这是曼谷前皇家宫殿，也是曼谷最热门的景点之一。"
+      },
+      {
+        "url": "https://hk.trip.com/guide/attraction/%E5%A4%A7%E7%9A%87%E5%AE%AB%E9%96%80%E7%A5%A8.html",
+        "title": "曼谷大皇宮門票2026：最新交通、衣著、防騙攻略懶人包",
+        "cited_text": "開放時間：每日08:30 - 15:30 (下午3點半為最後售票及入場時間)；門票價格：外國遊客500 泰銖(THB) / 人"
+      },
+      {
+        "url": "https://www.agoda.com/zh-cn/travel-guides/thailand/bangkok/discover-wat-pho-wonders-ticket-prices-hidden-gems/",
+        "title": "探索卧佛寺奇观：门票价格和隐藏的宝石！",
+        "cited_text": "卧佛寺门票的价格约为200 泰铢，其中包括一瓶免费瓶装水。卧佛寺的营业时间是每天上午8：00 至下午6：30。"
+      },
+      {
+        "url": "https://bkk.com.tw/wat-arun/",
+        "title": "【曼谷景點】鄭王廟（黎明寺Wat Arun）怎麼逛？交通、衣著、門票",
+        "cited_text": "門票：100泰銖/人（2024年3月1日起，門票將調整為200泰銖/人）；開放時間：AM08：00－PM18：00"
+      },
+      {
+        "url": "https://www.kkday.com/zh-my/product/135974-shop-till-you-drop-at-chatuchak-weekend-market-bangkok",
+        "title": "在Chatuchak 周末市场尽情购物|曼谷- KKday",
+        "cited_text": "乍都乍周末市场的主要区域主要在周六和周日开放，通常从上午9点到下午6点。"
+      },
+      {
+        "url": "https://www.kkday.com/zh-hk/product/20739-king-power-mahanakhon-sky-walk-bangkok-ticket",
+        "title": "泰國曼谷王權Mahanakhon SkyWalk 觀景台門票",
+        "cited_text": "Mahanakhon SkyWalk 观景台（日落时段：16:00 - 19:00）+ Mahanakhon SkyVerse 沉浸式虚拟动物园"
+      }
+    ]
+  }
+  
