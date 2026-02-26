@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 
 type Evidence = { url: string; title: string; cited_text?: string }
-type Entity = { name: string; type: string; description?: string; date?: string; location?: string }
+type Entity = { name: string; type: string; description?: string; date?: string; location?: string; lat?: number; lng?: number }
 
 type ItineraryItem = { time?: string; entity_id?: string; note?: string; title?: string; description?: string }
 type ItineraryDay = { day?: number; date?: string; title?: string; description?: string; items?: ItineraryItem[] }
@@ -146,6 +146,79 @@ function EntityMapView({ data }: { data: ResultData }) {
   )
 }
 
+// ── AMap View ──────────────────────────────────────────────────────────────────
+declare global {
+  interface Window {
+    AMap: any
+    _AMapSecurityConfig: { securityJsCode: string }
+  }
+}
+
+function AMapView({ data }: { data: ResultData }) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<any>(null)
+
+  const entities = (data.entities ?? []).filter(e => e.lat != null && e.lng != null)
+
+  useEffect(() => {
+    const key = import.meta.env.VITE_AMAP_KEY
+    const secKey = import.meta.env.VITE_AMAP_SECURITY_KEY
+    if (!key) return
+
+    function initMap() {
+      if (!containerRef.current) return
+      if (secKey) window._AMapSecurityConfig = { securityJsCode: secKey }
+
+      const AMap = window.AMap
+      const map = new AMap.Map(containerRef.current, {
+        zoom: 13,
+        center: entities.length ? [entities[0].lng, entities[0].lat] : [100.5018, 13.7563],
+        mapStyle: 'amap://styles/dark',
+      })
+      mapRef.current = map
+
+      entities.forEach(e => {
+        const marker = new AMap.Marker({
+          position: [e.lng!, e.lat!],
+          title: e.name,
+        })
+        const info = new AMap.InfoWindow({
+          content: `<div style="font-size:12px;max-width:180px"><b>${e.name}</b>${e.description ? `<br/><span style="color:#999">${e.description}</span>` : ''}</div>`,
+          offset: new AMap.Pixel(0, -30),
+        })
+        marker.on('click', () => info.open(map, marker.getPosition()))
+        marker.setMap(map)
+      })
+    }
+
+    if (window.AMap) {
+      initMap()
+    } else {
+      const script = document.createElement('script')
+      script.src = `https://webapi.amap.com/maps?v=2.0&key=${key}`
+      script.onload = initMap
+      document.head.appendChild(script)
+    }
+
+    return () => { mapRef.current?.destroy() }
+  }, [])
+
+  if (!import.meta.env.VITE_AMAP_KEY) {
+    return (
+      <div className="flex flex-col items-center justify-center h-48 text-zinc-500 text-sm gap-2">
+        <span>需要配置高德地图 API Key</span>
+        <span className="text-xs text-zinc-600">在 frontend/.env 中设置 VITE_AMAP_KEY</span>
+      </div>
+    )
+  }
+
+  if (!entities.length) {
+    return <p className="text-zinc-500 text-sm">实体数据中没有坐标信息（lat/lng）</p>
+  }
+
+  return <div ref={containerRef} className="w-full h-72 rounded-lg overflow-hidden" />
+}
+
 // ── Evidences Table ────────────────────────────────────────────────────────────
 function EvidencesTable({ evidences }: { evidences: Evidence[] }) {
   if (!evidences.length) return null
@@ -187,7 +260,7 @@ function EvidencesTable({ evidences }: { evidences: Evidence[] }) {
 
 // ── Result Card ────────────────────────────────────────────────────────────────
 function ResultCard({ data }: { data: ResultData }) {
-  const [tab, setTab] = useState<'timeline' | 'map'>('timeline')
+  const [tab, setTab] = useState<'timeline' | 'map' | 'amap'>('timeline')
 
   return (
     <div className="bg-zinc-900 border border-zinc-700 rounded-xl overflow-hidden">
@@ -199,7 +272,7 @@ function ResultCard({ data }: { data: ResultData }) {
 
       {/* tabs */}
       <div className="flex border-b border-zinc-800">
-        {(['timeline', 'map'] as const).map(t => (
+        {([['timeline', '⏱ 时间轴'], ['map', '🗺 实体图'], ['amap', '📍 地图']] as const).map(([t, label]) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -209,13 +282,15 @@ function ResultCard({ data }: { data: ResultData }) {
                 : 'text-zinc-500 hover:text-zinc-300'
             }`}
           >
-            {t === 'timeline' ? '⏱ 时间轴' : '🗺 实体图'}
+            {label}
           </button>
         ))}
       </div>
 
       <div className="px-4 py-4">
-        {tab === 'timeline' ? <TimelineView data={data} entities={data.entities} /> : <EntityMapView data={data} />}
+        {tab === 'timeline' && <TimelineView data={data} entities={data.entities} />}
+        {tab === 'map' && <EntityMapView data={data} />}
+        {tab === 'amap' && <AMapView data={data} />}
         <EvidencesTable evidences={data.evidences ?? []} />
       </div>
     </div>
