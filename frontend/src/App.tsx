@@ -1,14 +1,183 @@
 import { useState, useRef, useEffect } from 'react'
 
+type Evidence = { url: string; title: string; cited_text?: string }
+type Entity = { name: string; type: string; description?: string; date?: string; location?: string }
+
+type ResultData = {
+  summary?: string
+  entities?: Entity[]
+  evidences?: Evidence[]
+  itinerary?: { date: string; title: string; description?: string }[]
+  [key: string]: unknown
+}
+
 type Event =
   | { type: 'text'; content: string }
+  | { type: 'progress'; content: string }
   | { type: 'tool_call'; name: string; args: Record<string, unknown> }
   | { type: 'tool_result'; name: string; result: string }
+  | { type: 'result'; data: ResultData }
 
 type Message =
   | { role: 'user'; content: string }
   | { role: 'assistant'; events: Event[] }
 
+// ── Timeline View ──────────────────────────────────────────────────────────────
+function TimelineView({ data }: { data: ResultData }) {
+  const items: { date: string; title: string; description?: string }[] = []
+
+  if (data.itinerary?.length) {
+    items.push(...data.itinerary)
+  } else if (data.entities?.length) {
+    // fall back: entities with a date field
+    for (const e of data.entities) {
+      if (e.date) items.push({ date: e.date, title: e.name, description: e.description })
+    }
+  }
+
+  if (!items.length) {
+    return <p className="text-zinc-500 text-sm">没有时间轴数据</p>
+  }
+
+  return (
+    <ol className="relative border-l border-zinc-700 ml-3 space-y-6">
+      {items.map((item, i) => (
+        <li key={i} className="ml-6">
+          <span className="absolute -left-2.5 w-5 h-5 rounded-full bg-zinc-700 border-2 border-zinc-500 flex items-center justify-center">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-300" />
+          </span>
+          <time className="text-xs text-zinc-500 font-mono">{item.date}</time>
+          <p className="text-sm font-medium text-zinc-100 mt-0.5">{item.title}</p>
+          {item.description && (
+            <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{item.description}</p>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+// ── Map / Entity View ──────────────────────────────────────────────────────────
+function EntityMapView({ data }: { data: ResultData }) {
+  const entities = data.entities ?? []
+  if (!entities.length) {
+    return <p className="text-zinc-500 text-sm">没有实体数据</p>
+  }
+
+  // group by type
+  const groups: Record<string, Entity[]> = {}
+  for (const e of entities) {
+    const key = e.type ?? '其他'
+    ;(groups[key] ??= []).push(e)
+  }
+
+  const typeColors: Record<string, string> = {
+    person: 'bg-blue-900 border-blue-700 text-blue-200',
+    organization: 'bg-purple-900 border-purple-700 text-purple-200',
+    location: 'bg-emerald-900 border-emerald-700 text-emerald-200',
+    event: 'bg-amber-900 border-amber-700 text-amber-200',
+  }
+
+  return (
+    <div className="space-y-4">
+      {Object.entries(groups).map(([type, items]) => (
+        <div key={type}>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-2">{type}</h4>
+          <div className="grid grid-cols-2 gap-2">
+            {items.map((e, i) => {
+              const cls = typeColors[type.toLowerCase()] ?? 'bg-zinc-800 border-zinc-700 text-zinc-200'
+              return (
+                <div key={i} className={`border rounded-lg px-3 py-2 text-xs ${cls}`}>
+                  <p className="font-semibold">{e.name}</p>
+                  {e.location && <p className="opacity-70 mt-0.5">📍 {e.location}</p>}
+                  {e.description && <p className="opacity-60 mt-1 leading-relaxed line-clamp-2">{e.description}</p>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Evidences Table ────────────────────────────────────────────────────────────
+function EvidencesTable({ evidences }: { evidences: Evidence[] }) {
+  if (!evidences.length) return null
+  return (
+    <div className="mt-4">
+      <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-2">来源</h4>
+      <div className="overflow-x-auto rounded-lg border border-zinc-700">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-zinc-700 bg-zinc-900">
+              <th className="text-left px-3 py-2 text-zinc-400 font-medium w-1/3">标题</th>
+              <th className="text-left px-3 py-2 text-zinc-400 font-medium w-1/4">来源</th>
+              <th className="text-left px-3 py-2 text-zinc-400 font-medium">摘要</th>
+            </tr>
+          </thead>
+          <tbody>
+            {evidences.map((ev, i) => (
+              <tr key={i} className="border-b border-zinc-800 last:border-0 hover:bg-zinc-900/50">
+                <td className="px-3 py-2 text-zinc-200 font-medium">{ev.title}</td>
+                <td className="px-3 py-2">
+                  <a
+                    href={ev.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-blue-400 hover:underline truncate block max-w-[160px]"
+                  >
+                    {new URL(ev.url).hostname}
+                  </a>
+                </td>
+                <td className="px-3 py-2 text-zinc-400 leading-relaxed">{ev.cited_text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+// ── Result Card ────────────────────────────────────────────────────────────────
+function ResultCard({ data }: { data: ResultData }) {
+  const [tab, setTab] = useState<'timeline' | 'map'>('timeline')
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-700 rounded-xl overflow-hidden">
+      {data.summary && (
+        <div className="px-4 py-3 border-b border-zinc-800 text-sm text-zinc-200 leading-relaxed">
+          {data.summary}
+        </div>
+      )}
+
+      {/* tabs */}
+      <div className="flex border-b border-zinc-800">
+        {(['timeline', 'map'] as const).map(t => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2 text-xs font-medium transition-colors ${
+              tab === t
+                ? 'text-zinc-100 border-b-2 border-zinc-100'
+                : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            {t === 'timeline' ? '⏱ 时间轴' : '🗺 实体图'}
+          </button>
+        ))}
+      </div>
+
+      <div className="px-4 py-4">
+        {tab === 'timeline' ? <TimelineView data={data} /> : <EntityMapView data={data} />}
+        <EvidencesTable evidences={data.evidences ?? []} />
+      </div>
+    </div>
+  )
+}
+
+// ── Main App ───────────────────────────────────────────────────────────────────
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -75,7 +244,6 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100">
-      {/* messages */}
       <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
         {messages.length === 0 && (
           <p className="text-center text-zinc-500 mt-20 text-sm">发条消息开始对话</p>
@@ -97,6 +265,17 @@ export default function App() {
                         {ev.content}
                       </div>
                     )
+                  }
+                  if (ev.type === 'progress') {
+                    return (
+                      <div key={j} className="flex items-center gap-2 text-xs text-zinc-500">
+                        <span className="w-1 h-1 rounded-full bg-zinc-500 animate-pulse" />
+                        {ev.content}
+                      </div>
+                    )
+                  }
+                  if (ev.type === 'result') {
+                    return <ResultCard key={j} data={ev.data} />
                   }
                   if (ev.type === 'tool_call') {
                     return (
@@ -136,7 +315,6 @@ export default function App() {
         <div ref={bottomRef} />
       </div>
 
-      {/* input */}
       <div className="border-t border-zinc-800 px-4 py-3 flex gap-2">
         <input
           className="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-2 text-sm outline-none focus:border-zinc-500 placeholder:text-zinc-600"
