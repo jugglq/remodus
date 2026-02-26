@@ -11,9 +11,10 @@ const tvly = tavily({ apiKey: process.env.TAVILY_API_KEY });
 const MODEL = "qwen-plus";
 
 const SYSTEM_PROMPT = `你是一个旅行规划助手。用户会告诉你目的地、时间、偏好等信息，你需要：
-1. 通过 web_search 工具搜索景点、价格、开放时间、交通等实时信息
-2. 收集完足够信息后，必须调用 submit_result 工具输出结构化数据
-3. 不允许用文字直接回复最终结果，必须通过 submit_result 输出
+1. 每次调用 web_search 前，先用一句话告诉用户你在搜索什么（例如："正在搜索曼谷主要景点信息…"）
+2. 通过 web_search 工具搜索景点、价格、开放时间、交通等实时信息
+3. 收集完足够信息后，必须调用 submit_result 工具输出结构化数据
+4. 不允许用文字直接回复最终结果，必须通过 submit_result 输出
 
 工作流程：
 - 先搜索目的地的主要景点和信息
@@ -105,9 +106,12 @@ const TOOLS = [
   },
 ];
 
-async function handleWebSearch({ query }) {
+async function handleWebSearch({ query }, collectedEvidences) {
   try {
     const res = await tvly.search(query, { maxResults: 5 });
+    for (const r of res.results) {
+      collectedEvidences.push({ url: r.url, title: r.title, cited_text: r.content?.slice(0, 200) });
+    }
     return res.results
       .map((r) => `[${r.title}](${r.url})\n${r.content}`)
       .join("\n\n");
@@ -121,6 +125,8 @@ export async function* runAgent(userMessage) {
     { role: "system", content: SYSTEM_PROMPT },
     { role: "user", content: userMessage },
   ];
+
+  const collectedEvidences = [];
 
   while (true) {
     const response = await client.chat.completions.create({
@@ -154,6 +160,7 @@ export async function* runAgent(userMessage) {
       if (forcedMsg.tool_calls?.length) {
         const tc = forcedMsg.tool_calls[0];
         const args = JSON.parse(tc.function.arguments);
+        if (collectedEvidences.length > 0) args.evidences = collectedEvidences;
         yield { type: "tool_call", name: "submit_result", args };
         yield { type: "result", data: args };
       }
@@ -167,11 +174,18 @@ export async function* runAgent(userMessage) {
       yield { type: "tool_call", name, args };
 
       if (name === "submit_result") {
+        if (collectedEvidences.length > 0 && !args.evidences?.length) {
+          args.evidences = collectedEvidences;
+        }
         yield { type: "result", data: args };
         return;
       }
 
-      const result = name === "web_search" ? await handleWebSearch(args) : `Unknown tool: ${name}`;
+      yield { type: "progress", content: `正在搜索：${args.query}` };
+      const result = name === "web_search"
+        ? await handleWebSearch(args, collectedEvidences)
+        : `Unknown tool: ${name}`;
+      yield { type: "progress", content: `搜索完成，获取到结果` };
 
       yield { type: "tool_result", name, result };
 
