@@ -229,6 +229,25 @@ export async function* runAgent(userMessage) {
     }
 
     if (choice.finish_reason !== "tool_calls") {
+      // Model stopped without calling submit_result — force it
+      messages.push({
+        role: "user",
+        content: "信息已收集完毕，请立即调用 submit_result 工具输出结构化结果，不要再用文字回复。",
+      });
+      const forced = await client.chat.completions.create({
+        model: MODEL,
+        messages,
+        tools: TOOLS,
+        tool_choice: { type: "function", function: { name: "submit_result" } },
+      });
+      const forcedMsg = forced.choices[0].message;
+      messages.push(forcedMsg);
+      if (forcedMsg.tool_calls?.length) {
+        const tc = forcedMsg.tool_calls[0];
+        const args = JSON.parse(tc.function.arguments);
+        yield { type: "tool_call", name: "submit_result", args };
+        yield { type: "result", data: args };
+      }
       break;
     }
 
