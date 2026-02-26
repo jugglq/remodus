@@ -1,18 +1,17 @@
-import { execSync } from "child_process";
-import fs from "fs";
-import path from "path";
 import OpenAI from "openai";
+import { tavily } from "@tavily/core";
 
 const client = new OpenAI({
   apiKey: process.env.DASHSCOPE_API_KEY ?? process.env.OPENAI_API_KEY,
   baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 });
 
+const tvly = tavily({ apiKey: process.env.TAVILY_API_KEY });
+
 const MODEL = "qwen-plus";
-const WORKDIR = process.cwd();
 
 const SYSTEM_PROMPT = `你是一个旅行规划助手。用户会告诉你目的地、时间、偏好等信息，你需要：
-1. 通过网络搜索获取景点、价格、开放时间、交通等实时信息
+1. 通过 web_search 工具搜索景点、价格、开放时间、交通等实时信息
 2. 收集完足够信息后，必须调用 submit_result 工具输出结构化数据
 3. 不允许用文字直接回复最终结果，必须通过 submit_result 输出
 
@@ -21,65 +20,18 @@ const SYSTEM_PROMPT = `你是一个旅行规划助手。用户会告诉你目的
 - 根据用户偏好筛选和规划
 - 所有信息收集完毕后调用 submit_result`;
 
-// Tool schemas
 const TOOLS = [
   {
     type: "function",
     function: {
-      name: "bash",
-      description: "Run a bash command and return stdout/stderr",
+      name: "web_search",
+      description: "搜索网络获取实时信息，返回相关网页摘要",
       parameters: {
         type: "object",
         properties: {
-          command: { type: "string", description: "The bash command to run" },
+          query: { type: "string", description: "搜索关键词" },
         },
-        required: ["command"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "read_file",
-      description: "Read a file and return its contents",
-      parameters: {
-        type: "object",
-        properties: {
-          path: { type: "string", description: "File path relative to workspace" },
-          limit: { type: "number", description: "Max number of lines to return" },
-        },
-        required: ["path"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "write_file",
-      description: "Write content to a file",
-      parameters: {
-        type: "object",
-        properties: {
-          path: { type: "string", description: "File path relative to workspace" },
-          content: { type: "string", description: "Content to write" },
-        },
-        required: ["path", "content"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "edit_file",
-      description: "Replace a string in a file",
-      parameters: {
-        type: "object",
-        properties: {
-          path: { type: "string", description: "File path relative to workspace" },
-          old_text: { type: "string", description: "Text to replace" },
-          new_text: { type: "string", description: "Replacement text" },
-        },
-        required: ["path", "old_text", "new_text"],
+        required: ["query"],
       },
     },
   },
@@ -153,58 +105,16 @@ const TOOLS = [
   },
 ];
 
-// Path sandboxing
-function safePath(p) {
-  const resolved = path.resolve(WORKDIR, p);
-  if (!resolved.startsWith(WORKDIR)) {
-    throw new Error(`Path escapes workspace: ${p}`);
+async function handleWebSearch({ query }) {
+  try {
+    const res = await tvly.search(query, { maxResults: 5 });
+    return res.results
+      .map((r) => `[${r.title}](${r.url})\n${r.content}`)
+      .join("\n\n");
+  } catch (err) {
+    return `ERROR: ${err.message}`;
   }
-  return resolved;
 }
-
-// Tool handlers dispatch map
-const TOOL_HANDLERS = {
-  bash: ({ command }) => {
-    try {
-      return execSync(command, { timeout: 10000, encoding: "utf8" }) || "(no output)";
-    } catch (err) {
-      return `ERROR: ${err.message}`;
-    }
-  },
-  read_file: ({ path: p, limit }) => {
-    try {
-      const text = fs.readFileSync(safePath(p), "utf8");
-      const lines = text.split("\n");
-      const sliced = limit ? lines.slice(0, limit) : lines;
-      return sliced.join("\n").slice(0, 5000);
-    } catch (err) {
-      return `ERROR: ${err.message}`;
-    }
-  },
-  write_file: ({ path: p, content }) => {
-    try {
-      const resolved = safePath(p);
-      fs.mkdirSync(path.dirname(resolved), { recursive: true });
-      fs.writeFileSync(resolved, content, "utf8");
-      return `Written to ${p}`;
-    } catch (err) {
-      return `ERROR: ${err.message}`;
-    }
-  },
-  edit_file: ({ path: p, old_text, new_text }) => {
-    try {
-      const resolved = safePath(p);
-      const content = fs.readFileSync(resolved, "utf8");
-      if (!content.includes(old_text)) {
-        return `ERROR: old_text not found in ${p}`;
-      }
-      fs.writeFileSync(resolved, content.replace(old_text, new_text), "utf8");
-      return `Edited ${p}`;
-    } catch (err) {
-      return `ERROR: ${err.message}`;
-    }
-  },
-};
 
 export async function* runAgent(userMessage) {
   const messages = [
@@ -217,7 +127,6 @@ export async function* runAgent(userMessage) {
       model: MODEL,
       messages,
       tools: TOOLS,
-      extra_body: { enable_search: true },
     });
 
     const choice = response.choices[0];
@@ -257,14 +166,12 @@ export async function* runAgent(userMessage) {
 
       yield { type: "tool_call", name, args };
 
-      // submit_result is terminal — yield the structured data and stop
       if (name === "submit_result") {
         yield { type: "result", data: args };
         return;
       }
 
-      const handler = TOOL_HANDLERS[name];
-      const result = handler ? handler(args) : `Unknown tool: ${name}`;
+      const result = name === "web_search" ? await handleWebSearch(args) : `Unknown tool: ${name}`;
 
       yield { type: "tool_result", name, result };
 
