@@ -4,7 +4,7 @@ import path from "path";
 import OpenAI from "openai";
 
 const client = new OpenAI({
-  apiKey: process.env.DASHSCOPE_API_KEY,
+  apiKey: process.env.DASHSCOPE_API_KEY ?? process.env.OPENAI_API_KEY,
   baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 });
 
