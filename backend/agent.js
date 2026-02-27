@@ -14,12 +14,13 @@ const SYSTEM_PROMPT = `你是一个旅行规划助手。用户会告诉你目的
 1. 每次调用 web_search 前，先用一句话告诉用户你在搜索什么（例如："正在搜索曼谷主要景点信息…"）
 2. 通过 web_search 工具搜索景点、价格、开放时间、交通等实时信息
 3. 搜索景点时必须获取经纬度坐标（lat/lng），可以搜索"景点名 coordinates"或"景点名 latitude longitude"
-4. 收集完足够信息后，必须调用 submit_result 工具输出结构化数据
-5. 不允许用文字直接回复最终结果，必须通过 submit_result 输出
+4. 尽量为每个景点找到代表性图片URL（搜索"景点名 image"或从搜索结果中提取图片链接）
+5. 收集完足够信息后，必须调用 submit_result 工具输出结构化数据
+6. 不允许用文字直接回复最终结果，必须通过 submit_result 输出
 
 工作流程：
 - 先搜索目的地的主要景点和信息
-- 搜索每个景点的经纬度坐标
+- 搜索每个景点的经纬度坐标和图片
 - 根据用户偏好筛选和规划
 - 所有信息收集完毕后调用 submit_result`;
 
@@ -61,6 +62,7 @@ const TOOLS = [
                 location: { type: "string" },
                 lat: { type: "number", description: "纬度坐标" },
                 lng: { type: "number", description: "经度坐标" },
+                image_url: { type: "string", description: "景点代表性图片URL" },
               },
               required: ["id", "type", "name", "lat", "lng"],
             },

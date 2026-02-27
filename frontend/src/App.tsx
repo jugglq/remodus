@@ -25,7 +25,7 @@ function MapBounds({ entities }: { entities: Entity[] }) {
 }
 
 type Evidence = { url: string; title: string; cited_text?: string }
-type Entity = { name: string; type: string; description?: string; date?: string; location?: string; lat?: number; lng?: number }
+type Entity = { name: string; type: string; description?: string; date?: string; location?: string; lat?: number; lng?: number; image_url?: string }
 
 type ItineraryItem = { time?: string; entity_id?: string; note?: string; title?: string; description?: string }
 type ItineraryDay = { day?: number; date?: string; title?: string; description?: string; items?: ItineraryItem[] }
@@ -156,10 +156,20 @@ function EntityMapView({ data }: { data: ResultData }) {
             {items.map((e, i) => {
               const cls = typeColors[type.toLowerCase()] ?? 'bg-zinc-800 border-zinc-700 text-zinc-200'
               return (
-                <div key={i} className={`border rounded-lg px-3 py-2 text-xs ${cls}`}>
-                  <p className="font-semibold">{e.name}</p>
-                  {e.location && <p className="opacity-70 mt-0.5">📍 {e.location}</p>}
-                  {e.description && <p className="opacity-60 mt-1 leading-relaxed line-clamp-2">{e.description}</p>}
+                <div key={i} className={`border rounded-lg overflow-hidden ${cls}`}>
+                  {e.image_url && (
+                    <img
+                      src={e.image_url}
+                      alt={e.name}
+                      className="w-full h-32 object-cover"
+                      onError={(ev) => { (ev.target as HTMLImageElement).style.display = 'none' }}
+                    />
+                  )}
+                  <div className="px-3 py-2 text-xs">
+                    <p className="font-semibold">{e.name}</p>
+                    {e.location && <p className="opacity-70 mt-0.5">📍 {e.location}</p>}
+                    {e.description && <p className="opacity-60 mt-1 leading-relaxed line-clamp-2">{e.description}</p>}
+                  </div>
                 </div>
               )
             })}
