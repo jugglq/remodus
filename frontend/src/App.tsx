@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 
@@ -10,6 +10,19 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 })
+
+// Auto-fit map bounds to markers
+function MapBounds({ entities }: { entities: Entity[] }) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (entities.length === 0) return
+    const bounds = L.latLngBounds(entities.map(e => [e.lat!, e.lng!]))
+    map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 })
+  }, [entities, map])
+
+  return null
+}
 
 type Evidence = { url: string; title: string; cited_text?: string }
 type Entity = { name: string; type: string; description?: string; date?: string; location?: string; lat?: number; lng?: number }
@@ -175,6 +188,7 @@ function LeafletMapView({ data }: { data: ResultData }) {
           url="https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}"
           subdomains={['1', '2', '3', '4']}
         />
+        <MapBounds entities={entities} />
         {entities.map((e, i) => (
           <Marker key={i} position={[e.lat!, e.lng!]}>
             <Popup>
@@ -280,6 +294,13 @@ export default function App() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  // Extract latest result data
+  const latestResult = messages
+    .slice()
+    .reverse()
+    .find(m => m.role === 'assistant')
+    ?.events.find(e => e.type === 'result')?.data
+
   async function send() {
     const text = input.trim()
     if (!text || loading) return
@@ -335,94 +356,112 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100">
-      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
-        {messages.length === 0 && (
-          <p className="text-center text-zinc-500 mt-20 text-sm">发条消息开始对话</p>
-        )}
-        {messages.map((msg, i) => (
-          <div key={i}>
-            {msg.role === 'user' ? (
-              <div className="flex justify-end">
-                <div className="bg-zinc-800 rounded-2xl px-4 py-2 max-w-xl text-sm whitespace-pre-wrap">
-                  {msg.content}
+    <div className="flex h-screen bg-zinc-950 text-zinc-100">
+      {/* Left: Chat */}
+      <div className="flex flex-col w-1/2 border-r border-zinc-800">
+        <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
+          {messages.length === 0 && (
+            <p className="text-center text-zinc-500 mt-20 text-sm">发条消息开始对话</p>
+          )}
+          {messages.map((msg, i) => (
+            <div key={i}>
+              {msg.role === 'user' ? (
+                <div className="flex justify-end">
+                  <div className="bg-zinc-800 rounded-2xl px-4 py-2 max-w-xl text-sm whitespace-pre-wrap">
+                    {msg.content}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-2 max-w-2xl">
-                {msg.events.map((ev, j) => {
-                  if (ev.type === 'text') {
-                    return (
-                      <div key={j} className="text-sm whitespace-pre-wrap leading-relaxed">
-                        {ev.content.trim()}
-                      </div>
-                    )
-                  }
-                  if (ev.type === 'progress') {
-                    return (
-                      <div key={j} className="flex items-center gap-2 text-xs text-zinc-500">
-                        <span className="w-1 h-1 rounded-full bg-zinc-500 animate-pulse" />
-                        {ev.content}
-                      </div>
-                    )
-                  }
-                  if (ev.type === 'result') {
-                    return <ResultCard key={j} data={ev.data} />
-                  }
-                  if (ev.type === 'tool_call') {
-                    return (
-                      <details key={j} className="bg-zinc-900 border border-zinc-700 rounded-lg text-xs">
-                        <summary className="px-3 py-2 cursor-pointer text-zinc-400 select-none">
-                          <span className="text-amber-400 font-mono">⚙ {ev.name}</span>
-                          <span className="ml-2 text-zinc-500">
-                            {JSON.stringify(ev.args).slice(0, 60)}…
-                          </span>
-                        </summary>
-                        <pre className="px-3 pb-3 text-zinc-400 overflow-x-auto">
-                          {JSON.stringify(ev.args, null, 2)}
-                        </pre>
-                      </details>
-                    )
-                  }
-                  if (ev.type === 'tool_result') {
-                    return (
-                      <details key={j} className="bg-zinc-900 border border-zinc-700 rounded-lg text-xs">
-                        <summary className="px-3 py-2 cursor-pointer text-zinc-400 select-none">
-                          <span className="text-emerald-400 font-mono">✓ {ev.name} result</span>
-                        </summary>
-                        <pre className="px-3 pb-3 text-zinc-400 overflow-x-auto whitespace-pre-wrap">
-                          {ev.result}
-                        </pre>
-                      </details>
-                    )
-                  }
-                })}
-                {loading && i === messages.length - 1 && msg.events.length === 0 && (
-                  <span className="text-zinc-500 text-sm animate-pulse">thinking…</span>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-        <div ref={bottomRef} />
+              ) : (
+                <div className="space-y-2 max-w-2xl">
+                  {msg.events.map((ev, j) => {
+                    if (ev.type === 'text') {
+                      return (
+                        <div key={j} className="text-sm whitespace-pre-wrap leading-relaxed">
+                          {ev.content.trim()}
+                        </div>
+                      )
+                    }
+                    if (ev.type === 'progress') {
+                      return (
+                        <div key={j} className="flex items-center gap-2 text-xs text-zinc-500">
+                          <span className="w-1 h-1 rounded-full bg-zinc-500 animate-pulse" />
+                          {ev.content}
+                        </div>
+                      )
+                    }
+                    if (ev.type === 'result') {
+                      return (
+                        <div key={j} className="text-xs text-zinc-500">
+                          ✓ 结果已生成，查看右侧面板
+                        </div>
+                      )
+                    }
+                    if (ev.type === 'tool_call') {
+                      return (
+                        <details key={j} className="bg-zinc-900 border border-zinc-700 rounded-lg text-xs">
+                          <summary className="px-3 py-2 cursor-pointer text-zinc-400 select-none">
+                            <span className="text-amber-400 font-mono">⚙ {ev.name}</span>
+                            <span className="ml-2 text-zinc-500">
+                              {JSON.stringify(ev.args).slice(0, 60)}…
+                            </span>
+                          </summary>
+                          <pre className="px-3 pb-3 text-zinc-400 overflow-x-auto">
+                            {JSON.stringify(ev.args, null, 2)}
+                          </pre>
+                        </details>
+                      )
+                    }
+                    if (ev.type === 'tool_result') {
+                      return (
+                        <details key={j} className="bg-zinc-900 border border-zinc-700 rounded-lg text-xs">
+                          <summary className="px-3 py-2 cursor-pointer text-zinc-400 select-none">
+                            <span className="text-emerald-400 font-mono">✓ {ev.name} result</span>
+                          </summary>
+                          <pre className="px-3 pb-3 text-zinc-400 overflow-x-auto whitespace-pre-wrap">
+                            {ev.result}
+                          </pre>
+                        </details>
+                      )
+                    }
+                  })}
+                  {loading && i === messages.length - 1 && msg.events.length === 0 && (
+                    <span className="text-zinc-500 text-sm animate-pulse">thinking…</span>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+          <div ref={bottomRef} />
+        </div>
+
+        <div className="border-t border-zinc-800 px-4 py-3 flex gap-2">
+          <input
+            className="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-2 text-sm outline-none focus:border-zinc-500 placeholder:text-zinc-600"
+            placeholder="输入消息…"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && !e.shiftKey && send()}
+            disabled={loading}
+          />
+          <button
+            onClick={send}
+            disabled={loading || !input.trim()}
+            className="bg-zinc-100 text-zinc-900 rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-40 hover:bg-white transition-colors"
+          >
+            发送
+          </button>
+        </div>
       </div>
 
-      <div className="border-t border-zinc-800 px-4 py-3 flex gap-2">
-        <input
-          className="flex-1 bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-2 text-sm outline-none focus:border-zinc-500 placeholder:text-zinc-600"
-          placeholder="输入消息…"
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && !e.shiftKey && send()}
-          disabled={loading}
-        />
-        <button
-          onClick={send}
-          disabled={loading || !input.trim()}
-          className="bg-zinc-100 text-zinc-900 rounded-xl px-4 py-2 text-sm font-medium disabled:opacity-40 hover:bg-white transition-colors"
-        >
-          发送
-        </button>
+      {/* Right: Result */}
+      <div className="flex-1 overflow-y-auto p-6">
+        {latestResult ? (
+          <ResultCard data={latestResult} />
+        ) : (
+          <div className="flex items-center justify-center h-full text-zinc-500 text-sm">
+            结果将显示在这里
+          </div>
+        )}
       </div>
     </div>
   )
