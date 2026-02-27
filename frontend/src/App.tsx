@@ -1,4 +1,15 @@
 import { useState, useRef, useEffect } from 'react'
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import L from 'leaflet'
+
+// Fix default marker icon issue in Leaflet
+delete (L.Icon.Default.prototype as any)._getIconUrl
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+})
 
 type Evidence = { url: string; title: string; cited_text?: string }
 type Entity = { name: string; type: string; description?: string; date?: string; location?: string; lat?: number; lng?: number }
@@ -146,80 +157,38 @@ function EntityMapView({ data }: { data: ResultData }) {
   )
 }
 
-// ── AMap View ──────────────────────────────────────────────────────────────────
-declare global {
-  interface Window {
-    AMap: any
-    _AMapSecurityConfig: { securityJsCode: string }
-  }
-}
-
-function AMapView({ data }: { data: ResultData }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<any>(null)
-
+// ── Leaflet Map View ──────────────────────────────────────────────────────────
+function LeafletMapView({ data }: { data: ResultData }) {
   const entities = (data.entities ?? []).filter(e => e.lat != null && e.lng != null)
-
-  useEffect(() => {
-    const key = import.meta.env.VITE_AMAP_KEY
-    const secKey = import.meta.env.VITE_AMAP_SECURITY_KEY
-    if (!key) return
-
-    function initMap() {
-      if (!containerRef.current) return
-      if (secKey) window._AMapSecurityConfig = { securityJsCode: secKey }
-
-      const AMap = window.AMap
-      const map = new AMap.Map(containerRef.current, {
-        zoom: 12,
-        center: entities.length ? [entities[0].lng, entities[0].lat] : [100.5018, 13.7563],
-        viewMode: '2D',
-        features: ['bg', 'road', 'building', 'point'],
-      })
-      mapRef.current = map
-
-      console.log('AMap initialized, entities:', entities)
-
-      entities.forEach(e => {
-        const marker = new AMap.Marker({
-          position: [e.lng!, e.lat!],
-          title: e.name,
-        })
-        const info = new AMap.InfoWindow({
-          content: `<div style="font-size:12px;max-width:180px"><b>${e.name}</b>${e.description ? `<br/><span style="color:#999">${e.description}</span>` : ''}</div>`,
-          offset: new AMap.Pixel(0, -30),
-        })
-        marker.on('click', () => info.open(map, marker.getPosition()))
-        marker.setMap(map)
-      })
-    }
-
-    if (window.AMap) {
-      initMap()
-    } else {
-      const script = document.createElement('script')
-      script.src = `https://webapi.amap.com/maps?v=2.0&key=${key}`
-      script.onload = initMap
-      document.head.appendChild(script)
-    }
-
-    return () => { mapRef.current?.destroy() }
-  }, [entities.length])
-
-  if (!import.meta.env.VITE_AMAP_KEY) {
-    return (
-      <div className="flex flex-col items-center justify-center h-48 text-zinc-500 text-sm gap-2">
-        <span>需要配置高德地图 API Key</span>
-        <span className="text-xs text-zinc-600">在 frontend/.env 中设置 VITE_AMAP_KEY</span>
-      </div>
-    )
-  }
 
   if (!entities.length) {
     return <p className="text-zinc-500 text-sm">实体数据中没有坐标信息（lat/lng）</p>
   }
 
-  return <div ref={containerRef} className="w-full h-72 rounded-lg overflow-hidden" />
+  const center: [number, number] = [entities[0].lat!, entities[0].lng!]
+
+  return (
+    <div className="w-full h-72 rounded-lg overflow-hidden">
+      <MapContainer center={center} zoom={13} style={{ height: '100%', width: '100%' }}>
+        <TileLayer
+          attribution='&copy; 高德地图'
+          url="https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}"
+          subdomains={['1', '2', '3', '4']}
+        />
+        {entities.map((e, i) => (
+          <Marker key={i} position={[e.lat!, e.lng!]}>
+            <Popup>
+              <div className="text-xs">
+                <div className="font-semibold">{e.name}</div>
+                {e.description && <div className="text-zinc-600 mt-1">{e.description}</div>}
+                {e.location && <div className="text-zinc-500 mt-1">📍 {e.location}</div>}
+              </div>
+            </Popup>
+          </Marker>
+        ))}
+      </MapContainer>
+    </div>
+  )
 }
 
 // ── Evidences Table ────────────────────────────────────────────────────────────
@@ -293,7 +262,7 @@ function ResultCard({ data }: { data: ResultData }) {
       <div className="px-4 py-4">
         {tab === 'timeline' && <TimelineView data={data} entities={data.entities} />}
         {tab === 'map' && <EntityMapView data={data} />}
-        {tab === 'amap' && <AMapView data={data} />}
+        {tab === 'amap' && <LeafletMapView data={data} />}
         <EvidencesTable evidences={data.evidences ?? []} />
       </div>
     </div>
