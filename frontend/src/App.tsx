@@ -173,7 +173,6 @@ function AMapView({ data }: { data: ResultData }) {
       const map = new AMap.Map(containerRef.current, {
         zoom: 13,
         center: entities.length ? [entities[0].lng, entities[0].lat] : [100.5018, 13.7563],
-        mapStyle: 'amap://styles/dark',
       })
       mapRef.current = map
 
