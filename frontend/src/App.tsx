@@ -171,10 +171,12 @@ function AMapView({ data }: { data: ResultData }) {
 
       const AMap = window.AMap
       const map = new AMap.Map(containerRef.current, {
-        zoom: 13,
+        zoom: 12,
         center: entities.length ? [entities[0].lng, entities[0].lat] : [100.5018, 13.7563],
       })
       mapRef.current = map
+
+      console.log('AMap initialized, entities:', entities)
 
       entities.forEach(e => {
         const marker = new AMap.Marker({
