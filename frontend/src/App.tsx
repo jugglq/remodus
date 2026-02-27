@@ -201,7 +201,7 @@ function AMapView({ data }: { data: ResultData }) {
     }
 
     return () => { mapRef.current?.destroy() }
-  }, [])
+  }, [entities.length])
 
   if (!import.meta.env.VITE_AMAP_KEY) {
     return (
@@ -382,7 +382,7 @@ export default function App() {
                   if (ev.type === 'text') {
                     return (
                       <div key={j} className="text-sm whitespace-pre-wrap leading-relaxed">
-                        {ev.content}
+                        {ev.content.trim()}
                       </div>
                     )
                   }

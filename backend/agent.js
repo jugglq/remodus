@@ -189,7 +189,6 @@ export async function* runAgent(userMessage) {
       const result = name === "web_search"
         ? await handleWebSearch(args, collectedEvidences)
         : `Unknown tool: ${name}`;
-      yield { type: "progress", content: `搜索完成，获取到结果` };
 
       yield { type: "tool_result", name, result };
 
