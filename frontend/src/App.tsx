@@ -25,7 +25,7 @@ function MapBounds({ entities }: { entities: Entity[] }) {
 }
 
 type Evidence = { url: string; title: string; cited_text?: string }
-type Entity = { name: string; type: string; description?: string; date?: string; location?: string; lat?: number; lng?: number; image_url?: string }
+type Entity = { id?: string; name: string; type: string; description?: string; date?: string; location?: string; lat?: number; lng?: number; image_url?: string }
 
 type ItineraryItem = { time?: string; entity_id?: string; note?: string; title?: string; description?: string }
 type ItineraryDay = { day?: number; date?: string; title?: string; description?: string; items?: ItineraryItem[] }
@@ -127,7 +127,11 @@ function TimelineView({ data, entities }: { data: ResultData; entities?: Entity[
 }
 
 // ── Map / Entity View ──────────────────────────────────────────────────────────
-function EntityMapView({ data }: { data: ResultData }) {
+function EntityMapView({ data, selectedIds, onToggle }: {
+  data: ResultData
+  selectedIds: Set<string>
+  onToggle: (id: string) => void
+}) {
   const entities = data.entities ?? []
   if (!entities.length) {
     return <p className="text-zinc-500 text-sm">没有实体数据</p>
@@ -155,8 +159,14 @@ function EntityMapView({ data }: { data: ResultData }) {
           <div className="grid grid-cols-2 gap-2">
             {items.map((e, i) => {
               const cls = typeColors[type.toLowerCase()] ?? 'bg-zinc-800 border-zinc-700 text-zinc-200'
+              const entityId = e.id || e.name
+              const isSelected = selectedIds.has(entityId)
               return (
-                <div key={i} className={`border rounded-lg overflow-hidden ${cls}`}>
+                <div
+                  key={i}
+                  className={`border rounded-lg overflow-hidden ${cls} ${isSelected ? 'ring-2 ring-blue-400' : ''} cursor-pointer`}
+                  onClick={() => onToggle(entityId)}
+                >
                   {e.image_url && (
                     <img
                       src={e.image_url}
@@ -166,9 +176,20 @@ function EntityMapView({ data }: { data: ResultData }) {
                     />
                   )}
                   <div className="px-3 py-2 text-xs">
-                    <p className="font-semibold">{e.name}</p>
-                    {e.location && <p className="opacity-70 mt-0.5">📍 {e.location}</p>}
-                    {e.description && <p className="opacity-60 mt-1 leading-relaxed line-clamp-2">{e.description}</p>}
+                    <div className="flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => onToggle(entityId)}
+                        className="mt-0.5 cursor-pointer"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <div className="flex-1">
+                        <p className="font-semibold">{e.name}</p>
+                        {e.location && <p className="opacity-70 mt-0.5">📍 {e.location}</p>}
+                        {e.description && <p className="opacity-60 mt-1 leading-relaxed line-clamp-2">{e.description}</p>}
+                      </div>
+                    </div>
                   </div>
                 </div>
               )
@@ -255,8 +276,14 @@ function EvidencesTable({ evidences }: { evidences: Evidence[] }) {
 }
 
 // ── Result Card ────────────────────────────────────────────────────────────────
-function ResultCard({ data }: { data: ResultData }) {
+function ResultCard({ data, selectedIds, onToggle, onCreateItinerary }: {
+  data: ResultData
+  selectedIds: Set<string>
+  onToggle: (id: string) => void
+  onCreateItinerary: () => void
+}) {
   const [tab, setTab] = useState<'timeline' | 'map' | 'amap'>('timeline')
+  const hasItinerary = !!data.itinerary?.length
 
   return (
     <div className="bg-zinc-900 border border-zinc-700 rounded-xl overflow-hidden">
@@ -285,10 +312,23 @@ function ResultCard({ data }: { data: ResultData }) {
 
       <div className="px-4 py-4">
         {tab === 'timeline' && <TimelineView data={data} entities={data.entities} />}
-        {tab === 'map' && <EntityMapView data={data} />}
+        {tab === 'map' && <EntityMapView data={data} selectedIds={selectedIds} onToggle={onToggle} />}
         {tab === 'amap' && <LeafletMapView data={data} />}
         <EvidencesTable evidences={data.evidences ?? []} />
       </div>
+
+      {/* Generate Itinerary Button */}
+      {!hasItinerary && (data.entities?.length ?? 0) > 0 && (
+        <div className="px-4 pb-4">
+          <button
+            onClick={onCreateItinerary}
+            disabled={selectedIds.size === 0}
+            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-zinc-700 disabled:text-zinc-500 text-white rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+          >
+            生成行程 ({selectedIds.size} 个已选)
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -298,6 +338,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -310,6 +351,72 @@ export default function App() {
     .reverse()
     .find(m => m.role === 'assistant')
     ?.events.find(e => e.type === 'result')?.data
+
+  function toggleEntity(id: string) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  async function createItinerary() {
+    if (selectedIds.size === 0) return
+    const entityIds = Array.from(selectedIds)
+    setLoading(true)
+
+    const userMsg = `请为以下实体生成行程：${entityIds.join(', ')}`
+    setMessages(prev => [...prev, { role: 'user', content: userMsg }])
+
+    const assistantIndex = messages.length + 1
+    setMessages(prev => [...prev, { role: 'assistant', events: [] }])
+
+    try {
+      const res = await fetch('http://localhost:3000/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: userMsg, selected_entity_ids: entityIds }),
+      })
+
+      const reader = res.body!.getReader()
+      const decoder = new TextDecoder()
+      let buf = ''
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += decoder.decode(value, { stream: true })
+        const lines = buf.split('\n')
+        buf = lines.pop()!
+        for (const line of lines) {
+          if (!line.trim()) continue
+          const event: Event = JSON.parse(line)
+          setMessages(prev => {
+            const next = [...prev]
+            const msg = next[assistantIndex] as { role: 'assistant'; events: Event[] }
+            next[assistantIndex] = { ...msg, events: [...msg.events, event] }
+            return next
+          })
+        }
+      }
+    } catch (e) {
+      setMessages(prev => {
+        const next = [...prev]
+        const msg = next[assistantIndex] as { role: 'assistant'; events: Event[] }
+        next[assistantIndex] = {
+          ...msg,
+          events: [...msg.events, { type: 'text', content: `Error: ${(e as Error).message}` }],
+        }
+        return next
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function send() {
     const text = input.trim()
@@ -466,7 +573,12 @@ export default function App() {
       {/* Right: Result */}
       <div className="flex-1 overflow-y-auto p-6">
         {latestResult ? (
-          <ResultCard data={latestResult} />
+          <ResultCard
+            data={latestResult}
+            selectedIds={selectedIds}
+            onToggle={toggleEntity}
+            onCreateItinerary={createItinerary}
+          />
         ) : (
           <div className="flex items-center justify-center h-full text-zinc-500 text-sm">
             结果将显示在这里

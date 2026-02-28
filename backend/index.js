@@ -2,16 +2,25 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import { stream } from "hono/streaming";
-import { runAgent } from "./agent.js";
+import { runAgent, runItineraryAgent } from "./agent.js";
 
 const app = new Hono();
 app.use(cors());
 
 app.post("/chat", (c) =>
   stream(c, async (s) => {
-    const { message } = await c.req.json();
-    for await (const event of runAgent(message)) {
-      await s.write(JSON.stringify(event) + "\n");
+    const { message, selected_entity_ids } = await c.req.json();
+
+    // If selected_entity_ids is provided, run itinerary generation
+    if (selected_entity_ids?.length > 0) {
+      for await (const event of runItineraryAgent(message, selected_entity_ids)) {
+        await s.write(JSON.stringify(event) + "\n");
+      }
+    } else {
+      // Otherwise, run entity collection
+      for await (const event of runAgent(message)) {
+        await s.write(JSON.stringify(event) + "\n");
+      }
     }
   })
 );
