@@ -1,0 +1,26 @@
+{
+  "id": "beijing-attractions",
+  "name": "北京景点数据",
+  "type": "data",
+  "version": "1.0.0",
+  "description": "北京市主要旅游景点的决策数据,包含门票、开放时间、适合场景等信息",
+  "author": "Remodus Team",
+  "tags": ["北京", "景点", "旅游", "赏花", "团建"],
+  "region": "beijing",
+  "category": "attractions",
+  "dataPath": "./entities/attractions/beijing",
+  "entityCount": 2,
+  "lastUpdated": "2026-03-10",
+  "schema": {
+    "entityType": "attraction",
+    "requiredFields": ["id", "name", "location", "lat", "lng"],
+    "optionalFields": ["tags", "attributes", "image_url"]
+  },
+  "capabilities": [
+    "search",
+    "filter_by_tags",
+    "filter_by_attributes",
+    "get_by_id",
+    "get_stats"
+  ]
+}
